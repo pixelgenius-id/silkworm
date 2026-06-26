@@ -27,6 +27,12 @@
 namespace silkworm::stagedsync {
 
 Stage::Result HashState::forward(db::RWTxn& txn) {
+    // Antelope EVM: skip hashed state — not needed for Antelope EVM operation
+    auto execution_stage_progress{db::stages::read_stage_progress(txn, db::stages::kExecutionKey)};
+    db::stages::write_stage_progress(txn, db::stages::kHashStateKey, execution_stage_progress);
+    txn.commit();
+    return Stage::Result::kSuccess;
+
     Stage::Result ret{Stage::Result::kSuccess};
     operation_ = OperationType::Forward;
     try {
@@ -34,7 +40,7 @@ Stage::Result HashState::forward(db::RWTxn& txn) {
 
         // Check stage boundaries from previous execution and previous stage execution
         const auto previous_progress{get_progress(txn)};
-        auto execution_stage_progress{db::stages::read_stage_progress(txn, db::stages::kExecutionKey)};
+        execution_stage_progress = db::stages::read_stage_progress(txn, db::stages::kExecutionKey);
         if (previous_progress == execution_stage_progress) {
             // Nothing to process
             return ret;
