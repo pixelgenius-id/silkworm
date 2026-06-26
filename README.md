@@ -1,3 +1,74 @@
+# VEX EVM Node
+
+This is the EVM node for the VEX blockchain (chain ID 6736), forked from [VaultaFoundation/evm-node](https://github.com/VaultaFoundation/evm-node).
+
+## Changes from upstream
+
+Two things differ from the upstream repo.
+
+### 1. HashState stage skipped (`silkworm/node/stagedsync/stages/stage_hashstate.cpp`)
+
+HashState computes Keccak256 hashes of all account and storage keys to build a Merkle Patricia Trie for EVM state root verification. On a standard Ethereum chain, every block header includes a `state_root` that validators check. Antelope does not work that way. Consensus runs at the Antelope layer, so there is no state root to verify on the EVM side. Leaving HashState enabled causes it to fail with `MDBX_NOTFOUND` because the keys it expects are never written.
+
+`HashState::forward()` now copies the execution stage progress to the hashstate progress key and returns success immediately, skipping all trie processing.
+
+### 2. kTrust enabled via genesis (`vex-evm-genesis-ktrust.json`)
+
+Adding `"trust": {}` to the genesis config sets `protocol_rule_set = kTrust` in silkworm. With kTrust, silkworm skips gas-used, receipts root, and logs bloom validation without any code modification. Those three checks fail on every Antelope block because the values are computed differently than in standard Ethereum.
+
+The genesis file for VEX EVM is `vex-evm-genesis-ktrust.json`, with the following config:
+
+```json
+{
+  "config": {
+    "chainId": 6736,
+    "trust": {},
+    "homesteadBlock": 0,
+    "eip150Block": 0,
+    "eip155Block": 0,
+    "eip158Block": 0,
+    "byzantiumBlock": 0,
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0
+  }
+}
+```
+
+Without `"trust": {}`, silkworm runs standard Ethereum block validations that are incompatible with Antelope block format and the node will not sync past the first few blocks.
+
+## Running on VEX
+
+### evm-node
+
+```bash
+./build/bin/evm-node \
+  --plugin=blockchain_plugin \
+  --ship-endpoint=127.0.0.1:8080 \
+  --genesis-json=/path/to/vex-evm-genesis-ktrust.json \
+  --ship-core-account=vex.evm \
+  --chain-data=/path/to/data \
+  --engine-port=127.0.0.1:8082 \
+  --ship-max-retry=1000000 \
+  --ship-delay-second=2
+```
+
+### evm-rpc
+
+```bash
+./build/bin/evm-rpc \
+  --evm-node=127.0.0.1:8082 \
+  --http-port=127.0.0.1:8881 \
+  --chaindata=/path/to/data \
+  --chain-id=6736 \
+  --api-spec=eth,debug,net,trace \
+  --rpc-threads=8
+```
+
+---
+
 # Vaulta EVM NODE
 
 ## Overview
