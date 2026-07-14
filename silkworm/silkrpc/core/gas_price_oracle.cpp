@@ -36,9 +36,15 @@ boost::asio::awaitable<intx::uint256> GasPriceOracle::suggested_price(uint64_t b
     SILK_TRACE << "GasPriceOracle::suggested_price starting block: " << block_number;
     std::vector<intx::uint256> tx_prices;
     tx_prices.reserve(kMaxSamples);
-    while (tx_prices.size() < kMaxSamples && block_number > 0) {
+    // Bound the scan to at most kCheckBlocks blocks, matching upstream geth semantics. Without
+    // this bound, a chain with few/no recent transactions never accumulates kMaxSamples
+    // samples, so the loop walks the entire chain history one block at a time - effectively
+    // hanging any eth_gasPrice/eth_maxPriorityFeePerGas caller on such a chain.
+    uint64_t blocks_checked = 0;
+    while (tx_prices.size() < kMaxSamples && block_number > 0 && blocks_checked < kCheckBlocks) {
         co_await load_block_prices(block_number, kSamples, tx_prices);
         block_number--;
+        blocks_checked++;
     }
     SILK_TRACE << "GasPriceOracle::suggested_price ending block: " << block_number;
 

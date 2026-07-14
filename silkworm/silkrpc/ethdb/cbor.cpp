@@ -195,6 +195,11 @@ bool cbor_decode(const silkworm::Bytes& bytes, std::vector<Receipt>& receipts) {
     if (json.is_array()) {
         receipts = json.get<std::vector<Receipt>>();
         return true;
+    } else if (json.is_null()) {
+        // A block with zero transactions stores a CBOR null placeholder rather than
+        // an empty array. That is a valid "no receipts" result, not a decode failure.
+        receipts.clear();
+        return true;
     } else {
         SILK_ERROR << "cbor_decode<std::vector<Receipt>> unexpected json: " << json.dump();
         return false;

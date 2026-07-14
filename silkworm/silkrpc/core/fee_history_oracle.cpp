@@ -83,11 +83,16 @@ boost::asio::awaitable<FeeHistory> FeeHistoryOracle::fee_history(uint64_t newest
 
     auto block_range = co_await resolve_block_range(newest_block, block_count, max_history);
 
-    fee_history.rewards.reserve(block_range.num_blocks);
-    fee_history.base_fees_per_gas.reserve(block_range.num_blocks + 1);
-    fee_history.gas_used_ratio.reserve(block_range.num_blocks);
+    fee_history.rewards.resize(block_range.num_blocks);
+    fee_history.base_fees_per_gas.resize(block_range.num_blocks + 1);
+    fee_history.gas_used_ratio.resize(block_range.num_blocks);
 
-    auto oldest_block = block_range.last_block + 1 - block_range.num_blocks;
+    // range_oldest_block is the fixed first block number of the requested range - it must stay
+    // immutable and NOT be reused as the running cursor below, otherwise the index computed at
+    // the bottom of the loop (block_number - cursor) underflows (both are uint64_t) on every
+    // iteration and writes out of bounds into fee_history's vectors, corrupting the heap.
+    const auto range_oldest_block = block_range.last_block + 1 - block_range.num_blocks;
+    auto oldest_block = range_oldest_block;
     for (auto idx = block_range.num_blocks; idx > 0; idx--) {
         auto block_number = ++oldest_block - 1;
 
@@ -108,11 +113,14 @@ boost::asio::awaitable<FeeHistory> FeeHistoryOracle::fee_history(uint64_t newest
         }
 
         co_await process_block(block_fees, reward_percentile);
-        auto index = block_fees.block_number - oldest_block;
+        auto index = block_fees.block_number - range_oldest_block;
         fee_history.rewards[index] = block_fees.rewards;
         fee_history.base_fees_per_gas[index] = block_fees.base_fee;
         fee_history.base_fees_per_gas[index + 1] = block_fees.next_base_fee;
         fee_history.gas_used_ratio[index] = block_fees.gas_used_ratio;
+    }
+    if (block_range.num_blocks > 0) {
+        fee_history.oldest_block = range_oldest_block;
     }
     // TODO(sixtysixter) firstMissing management as in erigon
 
@@ -124,12 +132,19 @@ boost::asio::awaitable<BlockRange> FeeHistoryOracle::resolve_block_range(uint64_
     const auto receipts = co_await receipts_provider_(*block_with_hash);
 
     if (max_history != 0) {
-        // limit retrieval to the given number of latest blocks
-        const auto too_old_count = last_block - max_history + block_count;
+        // limit retrieval to the given number of latest blocks.
+        // last_block is the resolved "newest" block for this request (equal to the current
+        // chain head for the common "latest" case). too_old_count is how many of the requested
+        // blocks fall outside the retained history window of max_history blocks.
+        // NOTE: must use signed arithmetic - last_block is a large absolute block number on this
+        // chain, so the naive unsigned "last_block - max_history + block_count" formula never
+        // goes negative/small and always trips the "too old" branch, making fee_history always
+        // return an empty result.
+        const int64_t too_old_count = static_cast<int64_t>(block_count) - static_cast<int64_t>(max_history);
         if (too_old_count > 0) {
-            // tooOldCount is the number of requested blocks that are too old to be served
-            if (block_count > too_old_count) {
-                block_count -= too_old_count;
+            // too_old_count is the number of requested blocks that are too old to be served
+            if (static_cast<int64_t>(block_count) > too_old_count) {
+                block_count -= static_cast<uint64_t>(too_old_count);
             } else {
                 co_return BlockRange{0};
             }
@@ -158,6 +173,10 @@ boost::asio::awaitable<void> FeeHistoryOracle::process_block(BlockFees& block_fe
     if (block_fees.receipts.size() != block_fees.block.block.transactions.size()) {
         co_return;
     }
+
+    // Must size rewards to hold one entry per requested percentile before writing into it
+    // below via operator[] - it starts out default-constructed (empty).
+    block_fees.rewards.resize(reward_percentile.size());
 
     if (block_fees.block.block.transactions.size() == 0) {
         std::fill(block_fees.rewards.begin(), block_fees.rewards.end(), 0);
