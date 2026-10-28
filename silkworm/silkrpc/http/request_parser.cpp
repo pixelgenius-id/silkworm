@@ -23,7 +23,9 @@
 #include "request_parser.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
+#include <string_view>
 
 namespace silkworm::rpc::http {
 
@@ -212,7 +214,12 @@ RequestParser::ResultType RequestParser::consume(Request& req, char input) {
                 // Look for Content-Length header to get content size
                 if (req.content_length == 0) {
                     const auto it = std::find_if(req.headers.begin(), req.headers.end(), [&](const Header& h) {
-                        return h.name == "Content-Length";
+                        constexpr std::string_view kContentLength{"Content-Length"};
+                        return h.name.size() == kContentLength.size() &&
+                               std::equal(h.name.begin(), h.name.end(), kContentLength.begin(),
+                                          [](unsigned char a, unsigned char b) {
+                                              return std::tolower(a) == std::tolower(b);
+                                          });
                     });
                     if (it == req.headers.end()) {
                         return ResultType::bad;
