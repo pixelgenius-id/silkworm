@@ -1,0 +1,22 @@
+{
+  "coinbase": "0x0000000000000000000000000000000000000000",
+  "config": {
+    "chainId": 6736,
+    "homesteadBlock": 0,
+    "eip150Block": 0,
+    "eip155Block": 0,
+    "eip158Block": 0,
+    "byzantiumBlock": 0,
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0
+  },
+  "difficulty": "0x0",
+  "extraData": "0x",
+  "gasLimit": "0x7ffffffffff",
+  "mixHash": "0x186c1b7eec4f39212c6f2bad2955b66f2d4ff5ba9d2ae68579226558c75b2bdd",
+  "nonce": "0xdaba056e40000000",
+  "timestamp": "0x6a39a9fa"
+}
