@@ -12,3 +12,10 @@ tests/venv
 
 *.pyc
 *.pyo
+/data-*/
+*.log
+*.pid
+/config-dir/
+scripts/__pycache__/
+*.bak
+*.bak-*
