@@ -195,25 +195,22 @@ jobs:
       - name: Link Spring TestHarness Module
         run: ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
 
-      - name: Download EVM Contract
-        uses: AntelopeIO/asset-artifact-download-action@v3
+      - name: Checkout EVM Contract
+        uses: actions/checkout@v4
         with:
-          owner: VaultaFoundation
-          repo: evm-contract
-          target: '${{needs.versions.outputs.evm-contract-target}}'
-          prereleases: ${{fromJSON(needs.versions.outputs.evm-contract-prerelease)}}
-          file: 'contract.tar.gz'
-          artifact-name: contract.test-actions-off.tar.gz
-          token: ${{ secrets.GITHUB_TOKEN }}
+          repository: VaultaFoundation/evm-contract
+          ref: '${{needs.versions.outputs.evm-contract-target}}'
+          path: contract
+          submodules: 'recursive'
 
-      - name: Extract EVM Contract
+      - name: Build EVM Contract
         id: evm-contract
         run: |
-          mkdir contract
-          mv contract.tar.gz contract/
-          cd contract
-          tar xvf contract.tar.gz
-          cd build
+          mkdir -p contract/build
+          cd contract/build
+          cmake -DCMAKE_BUILD_TYPE=Release -DWITH_TEST_ACTIONS=off -DWITH_LARGE_STACK=off ..
+          make -j "$(nproc)"
+          sha256sum evm_runtime/evm_runtime.wasm
           echo "EVM_CONTRACT=$(pwd)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout evm-miner
