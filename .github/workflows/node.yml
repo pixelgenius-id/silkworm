@@ -239,7 +239,6 @@ jobs:
       - name: Install Test Dependencies
         run: |
           pip install --upgrade web3
-          pip install otree
           apt install -y wget
           wget https://nodejs.org/dist/v18.17.0/node-v18.17.0-linux-x64.tar.xz
           tar xvfJ node-v18.17.0-linux-x64.tar.xz
@@ -267,7 +266,6 @@ jobs:
           mkdir -p test_run_root
           cd test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pip install eth-brownie
           npm install -g ganache
@@ -293,7 +291,6 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
@@ -319,7 +316,6 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
@@ -345,7 +341,6 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
