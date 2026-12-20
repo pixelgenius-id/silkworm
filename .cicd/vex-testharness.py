@@ -8,7 +8,7 @@ edits = {
         ('"eosio"', '"vexcore"'),
         ("eosio@active", "vexcore@active"),
         ("systemAccounts = ['eosio.bpay', 'eosio.msig', 'eosio.names', 'eosio.ram', 'eosio.ramfee', 'eosio.saving', 'eosio.stake', 'eosio.token', 'eosio.vpay', 'eosio.wrap']",
-         "systemAccounts = ['vex.bpay', 'vex.msig', 'vex.names', 'vex.ram', 'vex.ramfee', 'vex.saving', 'vex.stake', 'vex.token', 'vex.vpay', 'vex.wrap']"),
+         "systemAccounts = ['vex.bpay', 'vex.msig', 'vex.names', 'vex.ram', 'vex.ramfee', 'vex.saving', 'vex.stake', 'vex.token', 'vex.vpay', 'vex.wrap', 'vex.rex', 'vex.fees', 'vex.powup', 'vex.reserv']"),
         ("eosioTokenAccount.name = 'eosio.token'", "eosioTokenAccount.name = 'vex.token'"),
     ],
     "queries.py": [
