@@ -7,6 +7,12 @@ edits = {
     "Cluster.py": [
         ('"eosio"', '"vexcore"'),
         ("eosio@active", "vexcore@active"),
+        ("systemAccounts = ['eosio.bpay', 'eosio.msig', 'eosio.names', 'eosio.ram', 'eosio.ramfee', 'eosio.saving', 'eosio.stake', 'eosio.token', 'eosio.vpay', 'eosio.wrap']",
+         "systemAccounts = ['vex.bpay', 'vex.msig', 'vex.names', 'vex.ram', 'vex.ramfee', 'vex.saving', 'vex.stake', 'vex.token', 'vex.vpay', 'vex.wrap']"),
+        ("eosioTokenAccount.name = 'eosio.token'", "eosioTokenAccount.name = 'vex.token'"),
+    ],
+    "queries.py": [
+        ('getTableAccountBalance("eosio.token", scope)', 'getTableAccountBalance("vex.token", scope)'),
     ],
     "launcher.py": [
         ("node.producers.append('eosio')", "node.producers.append('vexcore')"),
@@ -35,7 +41,7 @@ for path in sorted(root.glob("*.py")):
         stripped = line.strip()
         if stripped.startswith("#"):
             continue
-        if '"eosio"' in line or "eosio@" in line or "EOS6MRy" in line:
+        if '"eosio"' in line or "eosio@" in line or "EOS6MRy" in line or "'eosio." in line or '("eosio.token"' in line:
             leftover.append(f"{path.name}:{number}: {stripped}")
 if leftover:
     print("\n".join(leftover))
