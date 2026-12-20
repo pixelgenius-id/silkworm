@@ -259,13 +259,13 @@ jobs:
           npm run build
           popd
 
-      - name: Test Leap Integration
+      - name: Test vex-spring Integration
         run: |
           mkdir test_run_root
           cd test_run_root
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_test.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }} --use-miner ${{ steps.evm-miner-build.outputs.EVM_MINER_ROOT }}
           
-      - name: Test Leap Integration - with Brownie Framework
+      - name: Test vex-spring Integration - with Brownie Framework
         run: |
           mkdir -p test_run_root
           cd test_run_root
@@ -278,7 +278,7 @@ jobs:
           brownie networks add Ethereum localhost5000 host=http://127.0.0.1:5000 chainid=15555
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_brownietest.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }} --use-miner ${{ steps.evm-miner-build.outputs.EVM_MINER_ROOT }} --flask-proxy-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/
           
-      - name: Test Leap Integration - different gas token
+      - name: Test vex-spring Integration - different gas token
         run: |
           mkdir -p test_run_root
           cd test_run_root
