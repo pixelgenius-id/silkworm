@@ -166,34 +166,37 @@ jobs:
           artifact-name: antelope-spring-dev-ubuntu22-amd64
           container-package: antelope-spring-experimental-binaries
 
-      - name: Download antelope-spring binary
-        uses: AntelopeIO/asset-artifact-download-action@v3
-        with:
-          owner: AntelopeIO
-          repo: spring
-          file: 'antelope-spring_.*_amd64.deb'
-          target: '${{needs.versions.outputs.antelope-spring-dev-target}}'
-          prereleases: ${{fromJSON(needs.versions.outputs.antelope-spring-dev-prerelease)}}
-          artifact-name: antelope-spring-deb-amd64
+      - name: Download vex-spring
+        run: |
+          apt-get update && apt-get install -y curl
+          curl -fsSL -o vex-spring.deb https://github.com/pixelgenius-id/spring/releases/download/v1.2.2/vex-spring_1.2.2-ubuntu22.04_amd64.deb
 
       - name: Install packages
         run: |
           apt-get update && apt-get upgrade -y
-          apt install -y ./*.deb
+          apt install -y ./cdt_*.deb ./vex-spring.deb
           apt-get install -y cmake
-          rm ./*.deb
-          echo "=== after install packages ==="
-          ls -ltr /usr
-          ls -ltr /usr/bin/
-          ls -ltr /usr/lib/
-          ls -ltr /usr/share/
-          echo "=== files in /usr/share/spring_testing ==="
-          ls -ltr /usr/share/spring_testing/
-          echo "=== files in /usr/share/spring_testing/bin ==="
-          ls -ltr /usr/share/spring_testing/bin/
+          mkdir spring-dev
+          dpkg-deb -x antelope-spring-dev*.deb spring-dev
+          cp -a spring-dev/usr/share/spring_testing /usr/share/
+          rm -rf spring-dev ./*.deb
+          for b in nodeos cleos keosd spring-util trace_api_util; do
+            ln -sf /usr/bin/$b /usr/share/spring_testing/bin/$b
+          done
+          ls -l /usr/share/spring_testing/bin/
+          md5sum /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
+          nodeos --full-version
+
+      - name: Checkout CI Scripts
+        uses: actions/checkout@v4
+        with:
+          path: evm-node-src
+          sparse-checkout: .cicd
 
       - name: Link Spring TestHarness Module
-        run: ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
+        run: |
+          python3 evm-node-src/.cicd/vex-testharness.py /usr/share/spring_testing/tests/TestHarness
+          ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
 
       - name: Checkout EVM Contract
         uses: actions/checkout@v4
