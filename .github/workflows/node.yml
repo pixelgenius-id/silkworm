@@ -181,7 +181,8 @@ jobs:
           cp -a spring-dev/usr/share/spring_testing /usr/share/
           rm -rf spring-dev ./*.deb
           for b in nodeos cleos keosd spring-util trace_api_util; do
-            ln -sf /usr/bin/$b /usr/share/spring_testing/bin/$b
+            rm -f /usr/share/spring_testing/bin/$b
+            ln -s /usr/bin/$b /usr/share/spring_testing/bin/$b
           done
           ls -l /usr/share/spring_testing/bin/
           md5sum /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
