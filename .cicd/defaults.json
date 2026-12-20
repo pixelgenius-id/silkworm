@@ -8,7 +8,7 @@
       "prerelease":false
    },
    "evm-contract":{
-      "target":"main",
+      "target":"da5ec6db42bc9fd87ef189a513e5ea6f2ebb9d26",
       "prerelease":false
    },
    "evm-miner":{

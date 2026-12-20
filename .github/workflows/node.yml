@@ -50,72 +50,26 @@ jobs:
       - name: Attach Documentation
         run: cat .github/workflows/node.md >> $GITHUB_STEP_SUMMARY
 
-  d:
-    name: Discover Platforms
-    runs-on: ubuntu-latest
-    outputs:
-      missing-platforms: ${{steps.discover.outputs.missing-platforms}}
-      p: ${{steps.discover.outputs.platforms}}
-    steps:
-      - name: Discover Platforms
-        id: discover
-        uses: AntelopeIO/discover-platforms-action@v1
-        with:
-          platform-file: .cicd/platforms.json
-          password: ${{secrets.GITHUB_TOKEN}}
-          package-name: builders
-
-  build-platforms:
-    name: Build Platforms
-    needs: d
-    if: needs.d.outputs.missing-platforms != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: ${{fromJSON(needs.d.outputs.missing-platforms)}}
-    runs-on: ubuntu-latest
-    permissions:
-      packages: write
-      contents: read
-    steps:
-      - name: Login to Container Registry
-        uses: docker/login-action@v2
-        with:
-          registry: ghcr.io
-          username: ${{github.repository_owner}}
-          password: ${{secrets.GITHUB_TOKEN}}
-      - name: Build and push
-        uses: docker/build-push-action@v3
-        with:
-          push: true
-          tags: ${{fromJSON(needs.d.outputs.p)[matrix.platform].image}}
-          file: ${{fromJSON(needs.d.outputs.p)[matrix.platform].dockerfile}}
-
   build:
     name: EVM Node Build
-    needs: [d, build-platforms]
-    if: always() && needs.d.result == 'success' && (needs.build-platforms.result == 'success' ||  needs.build-platforms.result == 'skipped')
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [ ubuntu22 ]
     runs-on: ubuntu-latest
-    container: ${{fromJSON(needs.d.outputs.p)[matrix.platform].image}}
+    container: ubuntu:jammy
 
     steps:
-      - name: Authenticate
-        id: auth
-        uses: AntelopeIO/github-app-token-action@v1
-        with:
-          app_id: ${{ secrets.TRUSTEVM_CI_APP_ID }}
-          private_key: ${{ secrets.TRUSTEVM_CI_APP_KEY }}
+      - name: Install Build Tools
+        env:
+          TZ: America/New_York
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update && apt-get upgrade -y
+          apt-get install -y build-essential cmake gcc-11 g++-11 git python3-pip
+          pip install "conan==1.60.2"
 
       - name: Checkout Repo
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: 'recursive'
-          token: ${{ steps.auth.outputs.token }}
 
       - name: Build EVM Node
         run: .github/workflows/build-node.sh
@@ -173,26 +127,23 @@ jobs:
 
   integration-test:
     name: EVM Integration Tests
-    needs: [d, build, versions]
-    if: always() && needs.d.result == 'success' && needs.build.result == 'success' && needs.versions.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [ ubuntu22 ]
+    needs: [build, versions]
     runs-on: ubuntu-latest
-    container: ${{fromJSON(needs.d.outputs.p)[matrix.platform].image}}
+    container: ubuntu:jammy
     env:
       CC: gcc-11
       CXX: g++-11
       DCMAKE_BUILD_TYPE: 'Release'
 
     steps:
-      - name: Update Package Index & Upgrade Packages
+      - name: Install Build Tools
+        env:
+          TZ: America/New_York
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          apt-get update
-          apt-get upgrade -y
-          apt update
-          apt upgrade -y
+          apt-get update && apt-get upgrade -y
+          apt-get install -y build-essential cmake gcc-11 g++-11 git python3-pip
+          pip install "conan==1.60.2"
 
       - name: Download cdt
         uses: AntelopeIO/asset-artifact-download-action@v3
@@ -244,33 +195,23 @@ jobs:
       - name: Link Spring TestHarness Module
         run: ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
 
-      - name: Download EVM Contract
-        uses: AntelopeIO/asset-artifact-download-action@v3
+      - name: Checkout EVM Contract
+        uses: actions/checkout@v4
         with:
-          owner: VaultaFoundation
-          repo: evm-contract
-          target: '${{needs.versions.outputs.evm-contract-target}}'
-          prereleases: ${{fromJSON(needs.versions.outputs.evm-contract-prerelease)}}
-          file: 'contract.tar.gz'
-          artifact-name: contract.test-actions-off.tar.gz
-          token: ${{ secrets.GITHUB_TOKEN }}
+          repository: VaultaFoundation/evm-contract
+          ref: '${{needs.versions.outputs.evm-contract-target}}'
+          path: contract
+          submodules: 'recursive'
 
-      - name: Extract EVM Contract
+      - name: Build EVM Contract
         id: evm-contract
         run: |
-          mkdir contract
-          mv contract.tar.gz contract/
-          cd contract
-          tar xvf contract.tar.gz
-          cd build
+          mkdir -p contract/build
+          cd contract/build
+          cmake -DCMAKE_BUILD_TYPE=Release -DWITH_TEST_ACTIONS=off -DWITH_LARGE_STACK=off ..
+          make -j "$(nproc)"
+          sha256sum evm_runtime/evm_runtime.wasm
           echo "EVM_CONTRACT=$(pwd)" >> "$GITHUB_OUTPUT"
-
-      - name: Authenticate
-        id: auth
-        uses: AntelopeIO/github-app-token-action@v1
-        with:
-          app_id: ${{ secrets.TRUSTEVM_CI_APP_ID }}
-          private_key: ${{ secrets.TRUSTEVM_CI_APP_KEY }}
 
       - name: Checkout evm-miner
         uses: actions/checkout@v4
@@ -298,7 +239,6 @@ jobs:
       - name: Install Test Dependencies
         run: |
           pip install --upgrade web3
-          pip install otree
           apt install -y wget
           wget https://nodejs.org/dist/v18.17.0/node-v18.17.0-linux-x64.tar.xz
           tar xvfJ node-v18.17.0-linux-x64.tar.xz
@@ -326,7 +266,6 @@ jobs:
           mkdir -p test_run_root
           cd test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pip install eth-brownie
           npm install -g ganache
@@ -352,18 +291,17 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_ws_test_basic.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
 
@@ -378,18 +316,17 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_ws_test_fork.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
 
@@ -404,18 +341,17 @@ jobs:
           mkdir -p ws_test_run_root
           cd ws_test_run_root
           pip install --upgrade web3
-          pip install otree
           pip install websocket-client
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_gasparam_fork_test.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           
