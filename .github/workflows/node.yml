@@ -295,13 +295,13 @@ jobs:
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_ws_test_basic.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
 
@@ -320,13 +320,13 @@ jobs:
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_ws_test_fork.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
 
@@ -345,13 +345,13 @@ jobs:
           pushd ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           cd peripherals/eos-evm-ws-proxy
           npm install env
-          npm install dotenv
-          npm install winston
-          npm install ws
-          npm install uuid
-          npm install axios
-          npm install web3
-          npm install collections
+          npm install dotenv@^16.3.1
+          npm install winston@^3.10.0
+          npm install ws@^8.14.1
+          npm install uuid@^9.0.1
+          npm install axios@^1.5.0
+          npm install web3@^4.1.2
+          npm install collections@^5.1.13
           popd
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_gasparam_fork_test.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}
           
