@@ -180,11 +180,11 @@ jobs:
           dpkg-deb -x antelope-spring-dev*.deb spring-dev
           cp -a spring-dev/usr/share/spring_testing /usr/share/
           rm -rf spring-dev ./*.deb
-          for b in nodeos cleos keosd spring-util trace_api_util; do
-            rm -f /usr/share/spring_testing/bin/$b
-            ln -s /usr/bin/$b /usr/share/spring_testing/bin/$b
+          ls -ld /usr/share/spring_testing/bin
+          for b in nodeos cleos keosd; do
+            test "$(readlink -f /usr/share/spring_testing/bin/$b)" = "/usr/bin/$b"
           done
-          ls -l /usr/share/spring_testing/bin/
+          dpkg -S /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
           md5sum /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
           nodeos --full-version
 
