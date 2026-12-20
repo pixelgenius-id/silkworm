@@ -188,6 +188,26 @@ jobs:
           md5sum /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
           nodeos --full-version
 
+      - name: Checkout VEX Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: pixelgenius-id/vex-contracts
+          ref: '787c6069178958c7d8ff935e6eadf209a7fe03d1'
+          path: vex-contracts
+
+      - name: Build VEX System Contracts
+        run: |
+          mkdir -p vex-contracts/build
+          cd vex-contracts/build
+          cmake ..
+          make -j "$(nproc)"
+          sha256sum contracts/vexcore/vexcore.wasm contracts/vex.token/vex.token.wasm
+          C=/usr/share/spring_testing/unittests/contracts
+          cp contracts/vexcore/vexcore.wasm $C/eosio.system/eosio.system.wasm
+          cp contracts/vexcore/vexcore.abi $C/eosio.system/eosio.system.abi
+          cp contracts/vex.token/vex.token.wasm $C/eosio.token/eosio.token.wasm
+          cp contracts/vex.token/vex.token.abi $C/eosio.token/eosio.token.abi
+
       - name: Checkout CI Scripts
         uses: actions/checkout@v4
         with:
