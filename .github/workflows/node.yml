@@ -166,34 +166,58 @@ jobs:
           artifact-name: antelope-spring-dev-ubuntu22-amd64
           container-package: antelope-spring-experimental-binaries
 
-      - name: Download antelope-spring binary
-        uses: AntelopeIO/asset-artifact-download-action@v3
-        with:
-          owner: AntelopeIO
-          repo: spring
-          file: 'antelope-spring_.*_amd64.deb'
-          target: '${{needs.versions.outputs.antelope-spring-dev-target}}'
-          prereleases: ${{fromJSON(needs.versions.outputs.antelope-spring-dev-prerelease)}}
-          artifact-name: antelope-spring-deb-amd64
+      - name: Download vex-spring
+        run: |
+          apt-get update && apt-get install -y curl
+          curl -fsSL -o vex-spring.deb https://github.com/pixelgenius-id/spring/releases/download/v1.2.3/vex-spring_1.2.3-ubuntu22.04_amd64.deb
 
       - name: Install packages
         run: |
           apt-get update && apt-get upgrade -y
-          apt install -y ./*.deb
+          apt install -y ./cdt_*.deb ./vex-spring.deb
           apt-get install -y cmake
-          rm ./*.deb
-          echo "=== after install packages ==="
-          ls -ltr /usr
-          ls -ltr /usr/bin/
-          ls -ltr /usr/lib/
-          ls -ltr /usr/share/
-          echo "=== files in /usr/share/spring_testing ==="
-          ls -ltr /usr/share/spring_testing/
-          echo "=== files in /usr/share/spring_testing/bin ==="
-          ls -ltr /usr/share/spring_testing/bin/
+          mkdir spring-dev
+          dpkg-deb -x antelope-spring-dev*.deb spring-dev
+          cp -a spring-dev/usr/share/spring_testing /usr/share/
+          rm -rf spring-dev ./*.deb
+          ls -ld /usr/share/spring_testing/bin
+          for b in nodeos cleos keosd; do
+            test "$(readlink -f /usr/share/spring_testing/bin/$b)" = "/usr/bin/$b"
+          done
+          dpkg -S /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
+          md5sum /usr/bin/nodeos /usr/bin/cleos /usr/bin/keosd
+          nodeos --full-version
+
+      - name: Checkout VEX Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: pixelgenius-id/vex-contracts
+          ref: '787c6069178958c7d8ff935e6eadf209a7fe03d1'
+          path: vex-contracts
+
+      - name: Build VEX System Contracts
+        run: |
+          mkdir -p vex-contracts/build
+          cd vex-contracts/build
+          cmake ..
+          make -j "$(nproc)"
+          sha256sum contracts/vexcore/vexcore.wasm contracts/vex.token/vex.token.wasm
+          C=/usr/share/spring_testing/unittests/contracts
+          cp contracts/vexcore/vexcore.wasm $C/eosio.system/eosio.system.wasm
+          cp contracts/vexcore/vexcore.abi $C/eosio.system/eosio.system.abi
+          cp contracts/vex.token/vex.token.wasm $C/eosio.token/eosio.token.wasm
+          cp contracts/vex.token/vex.token.abi $C/eosio.token/eosio.token.abi
+
+      - name: Checkout CI Scripts
+        uses: actions/checkout@v4
+        with:
+          path: evm-node-src
+          sparse-checkout: .cicd
 
       - name: Link Spring TestHarness Module
-        run: ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
+        run: |
+          python3 evm-node-src/.cicd/vex-testharness.py /usr/share/spring_testing/tests/TestHarness
+          ln -s /usr/share/spring_testing/tests/TestHarness /usr/lib/python3/dist-packages/TestHarness
 
       - name: Checkout EVM Contract
         uses: actions/checkout@v4
@@ -255,13 +279,13 @@ jobs:
           npm run build
           popd
 
-      - name: Test Leap Integration
+      - name: Test vex-spring Integration
         run: |
           mkdir test_run_root
           cd test_run_root
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_test.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }} --use-miner ${{ steps.evm-miner-build.outputs.EVM_MINER_ROOT }}
           
-      - name: Test Leap Integration - with Brownie Framework
+      - name: Test vex-spring Integration - with Brownie Framework
         run: |
           mkdir -p test_run_root
           cd test_run_root
@@ -274,7 +298,7 @@ jobs:
           brownie networks add Ethereum localhost5000 host=http://127.0.0.1:5000 chainid=15555
           ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/nodeos_evm_brownietest.py -v --evm-contract-root ${{ steps.evm-contract.outputs.EVM_CONTRACT }} --evm-build-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }} --use-miner ${{ steps.evm-miner-build.outputs.EVM_MINER_ROOT }} --flask-proxy-root ${{ steps.evm-node-build.outputs.EVM_NODE_BUILD }}/tests/
           
-      - name: Test Leap Integration - different gas token
+      - name: Test vex-spring Integration - different gas token
         run: |
           mkdir -p test_run_root
           cd test_run_root
@@ -358,7 +382,11 @@ jobs:
       - name: Prepare Logs
         if: failure()
         run: |
-          tar -czf sprint-int-test-logs.tar.gz test_run_root/* ws_test_run_root/*
+          for f in $(find test_run_root ws_test_run_root -name 'stderr*.txt' 2>/dev/null | sort); do
+            echo "===== $f"
+            tail -n 40 "$f"
+          done
+          tar -czf spring-int-test-logs.tar.gz --ignore-failed-read test_run_root ws_test_run_root || true
 
       - name: Upload logs from failed tests
         uses: actions/upload-artifact@v4

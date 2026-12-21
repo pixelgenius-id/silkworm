@@ -286,7 +286,7 @@ try:
     cmd="set account permission eosio.evm active --add-code -p eosio.evm@active"
     prodNode.processCleosCmd(cmd, cmd, silentErrors=True, returnType=ReturnType.raw)
 
-    trans = prodNode.pushMessage(evmAcc.name, "init", '{{"chainid":15555, "fee_params": {{"gas_price": "10000000000", "miner_cut": 10000, "ingress_bridge_fee": "0.0000 {0}"}}}}'.format(CORE_SYMBOL), '-p eosio.evm')
+    trans = prodNode.pushMessage(evmAcc.name, "init", '{{"chainid":15555, "token_contract":"vex.token", "fee_params": {{"gas_price": "10000000000", "miner_cut": 10000, "ingress_bridge_fee": "0.0000 {0}"}}}}'.format(CORE_SYMBOL), '-p eosio.evm')
 
     Utils.Print("EVM init action pushed:" + str(trans))
     prodNode.waitForTransBlockIfNeeded(trans[1], True)
